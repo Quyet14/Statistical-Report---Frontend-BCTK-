@@ -612,7 +612,7 @@ test('hospital SQL report renders aggregates, changes periods and labels stale d
   await expect(visitsCard.getByText('456', { exact: true })).toBeVisible();
   unavailable = true;
   await page.getByRole('button', { name: /Tải lại/ }).click();
-  await expect(page.locator('p[role="status"]')).toContainText('Chưa cập nhật được số liệu mới');
+  await expect(page.locator('p[role="status"]').filter({ hasText: 'Chưa cập nhật được số liệu mới' })).toBeVisible();
   await expect(visitsCard.getByText('456', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(1);
   unavailable = false;
