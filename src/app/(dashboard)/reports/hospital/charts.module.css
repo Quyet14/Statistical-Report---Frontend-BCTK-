@@ -38,6 +38,7 @@
 .group{background:#0e1729;border-color:#29364f;border-radius:14px;box-shadow:none}.groupHeading{background:linear-gradient(110deg,#142039,#101a2d);border-color:#29364f;padding:14px 16px}.groupHeading h2{color:#e0eafa;font-size:16px}.groupHeading>span{color:#91a4c1}.compactGrid{grid-template-columns:repeat(12,minmax(0,1fr));padding:11px;gap:11px}.compactGrid>.card{grid-column:span 4}.compactGrid>.card:nth-child(n+4):nth-child(-n+7){grid-column:span 3}.compactGrid>.card:nth-last-child(-n+2){grid-column:span 4}.group .card{background:linear-gradient(145deg,#17213b,#111a2e);border-color:#303b55;border-radius:11px;box-shadow:inset 0 1px #ffffff05;--accent:#6aa9ff;--soft:#172c47}.card[data-tone=violet]{--accent:#b19aff;--soft:#2b254a}.card[data-tone=mint]{--accent:#3bdbab;--soft:#163a38}.card[data-tone=rose]{--accent:#f480aa;--soft:#40253b}.card[data-tone=amber]{--accent:#f3bd67;--soft:#3c3327}.card[data-tone=cyan]{--accent:#55d7e5;--soft:#17373f}.group .heading{border-color:#2b3650;min-height:62px}.group .heading h3{color:#dce6f7;font-size:12px}.group .heading p{color:#95a6c1}.heading button{background:#1d2c47;border-color:#364967;color:#afc7e9}.heading button:hover{background:#293c59}.icon{background:var(--soft);box-shadow:none}.group .body{min-height:210px}.compactGrid .plot{height:140px}.gridLine{stroke:#34405c;opacity:.8}.axisText{fill:#99adca}.area{opacity:.13}.line{stroke-width:2.6}.dot{stroke:#15213b}.column{fill:var(--accent);opacity:.9}.readout{color:#9cafcb}.bars li>div{color:#b2c3dd}.bars progress,.bars progress::-webkit-progress-bar{background:#29344e}.data{border-color:#2d3953}.data summary span{color:#8fa2be}.dataScroll{border-color:#354661}.data table{background:#16223a;color:#c7d6ef}.data thead{background:#22324f}.data th,.data td{border-color:#33415b}.data caption{color:#a6b9d5}.ringTrack{stroke:#2b3650}.ringCaption{fill:#a7bad5}.keyValues{color:#acbdd7}.keyValues b{color:#e0e9f9}.keyValues span:nth-child(2) i{background:#627590}.note,.empty{color:#99aecb}.compactGrid>.card[data-expanded=true]{grid-column:1/-1}
 @media(max-width:1150px){.compactGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.compactGrid>.card,.compactGrid>.card:nth-child(n+4):nth-child(-n+7),.compactGrid>.card:nth-last-child(-n+2){grid-column:span 1}.compactGrid>.card[data-expanded=true]{grid-column:1/-1}}
 @media(max-width:600px){.compactGrid{grid-template-columns:minmax(0,1fr)}.compactGrid .plot{height:150px}}
+
 /* Five compact columns, with every chart accessible without tabs. */
 .groupHeading{padding:10px 13px}.groupHeading h2{font-size:14px}.compactGrid{grid-template-columns:repeat(5,minmax(0,1fr));padding:9px;gap:8px}.compactGrid>.card,.compactGrid>.card:nth-child(n+4):nth-child(-n+7),.compactGrid>.card:nth-last-child(-n+2){grid-column:span 1}.group .heading{min-height:45px;padding:8px;gap:6px}.group .heading h3{font-size:11px;line-height:1.35}.group .heading p{font-size:9px;margin-top:2px}.group .icon{height:23px;width:23px;font-size:13px;border-radius:7px}.compactGrid .heading button{width:25px;height:25px;border-radius:7px}.group .body{min-height:143px;padding:8px;gap:5px}.compactGrid .plot{height:86px}.compactGrid .readout{font-size:10px}.compactGrid .readout strong{font-size:20px}.compactGrid .ringWrap svg{height:86px}.compactGrid .bars{gap:5px}.compactGrid .bars li>div{font-size:10px;margin-bottom:3px}.compactGrid .bars progress{height:4px}.compactGrid .data{padding-top:6px}.compactGrid .data summary{font-size:10px}.compactGrid .keyValues{font-size:9px;gap:4px 7px}.compactGrid .note{font-size:9px}.compactGrid .empty{min-height:130px;font-size:11px}.compactGrid>.card[data-expanded=true]{grid-column:1/-1}.group .card[data-expanded=true] .body{min-height:270px}.group .card[data-expanded=true] .plot{height:240px}.group .card[data-expanded=true] .ringWrap svg{height:200px}
 @media(max-width:1200px){.compactGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.compactGrid>.card:last-child{grid-column:1/-1}.compactGrid>.card[data-expanded=true]{grid-column:1/-1}}
@@ -100,3 +101,81 @@
 .compactBars{flex:none;gap:4px;margin:0}
 .embedded .compactBars li>div{font-size:10px;margin-bottom:2px}
 .embedded .compactBars progress{height:3px}
+
+.body[hidden]{display:none}
+.groupHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 10px;border:1px solid #dce5ef;border-radius:11px;background:#fff}
+.groupHeading h3{margin:0;font-size:12px;font-weight:700;color:#405873}
+.groupHeading button{display:grid;place-items:center;width:28px;height:28px;border:1px solid #d9e2ec;border-radius:8px;background:#fff;color:#4f6580;cursor:pointer}
+.groupHeading button:hover{background:#edf5ff;border-color:#93b2dc}
+.group[data-expanded=true] .groupHeading{margin-bottom:8px}
+.group[data-expanded=false] .departmentGrid,.group[data-expanded=false] .serviceGrid{display:none}
+.group .card{background:linear-gradient(145deg,#fff,#f8fbff);border-color:#dce5ef;box-shadow:0 3px 10px #0f2c4510;--accent:#3979c9;--soft:#edf5ff}
+.departmentGrid>.primaryCard{grid-column:span 6}
+.serviceGrid>.primaryCard{grid-column:1/-1}
+.detailsToggle{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;border:1px dashed #cbd9e8;border-radius:9px;background:#f8fbff;color:#4e6f98;font-size:11px;font-weight:650;cursor:pointer}
+.detailsToggle:hover{border-color:#83a8d1;background:#edf5ff;color:#315b8e}
+.detailsToggle:focus-visible{outline:3px solid #79a2dc;outline-offset:2px}
+.group .card[data-tone=violet]{--accent:#7554bd;--soft:#f3efff}
+.group .card[data-tone=mint]{--accent:#168572;--soft:#eaf9f3}
+.group .card[data-tone=rose]{--accent:#bd4d76;--soft:#fff0f5}
+.group .card[data-tone=amber]{--accent:#a86a12;--soft:#fff6e5}
+.group .card[data-tone=cyan]{--accent:#078999;--soft:#e8f9fc}
+.group .heading{border-color:#e5eaf1}
+.group .heading h3{color:#263b55}
+.group .heading p{color:#596e87}
+.heading button{background:#fff;border-color:#d9e2ec;color:#4f6580}
+.heading button:hover{background:#f0f6ff}
+.group .body{color:#334a63}
+.gridLine{stroke:#dce5ef}
+.axisText{fill:#596f87}
+.readout{color:#526981}
+.bars li>div{color:#405873}
+.bars progress,.bars progress::-webkit-progress-bar{background:#e8eef5}
+.data{border-color:#dce5ef}
+.data summary{color:var(--accent)}
+.data summary span{color:#687d94}
+.dataScroll{border-color:#dce5ef}
+.data table{background:#fff;color:#344b65}
+.data thead{background:var(--soft)}
+.data th,.data td{border-color:#e7edf4}
+.data caption{color:#586e87}
+.ringTrack{stroke:#e5ebf2}
+.ringCaption{fill:#586e87}
+.keyValues{color:#526981}
+.keyValues b{color:#304963}
+.keyValues span:nth-child(2) i{background:#a9b8c9}
+.note,.empty{color:#586e87}
+
+.clinicalDetails{display:contents}
+.clinicalDetails>.card{grid-column:span 3;order:0}
+.clinicalDetails>.card:nth-child(n+3){grid-column:span 4;order:2}
+.departmentGrid.clinicalDetailed>.primaryCard{grid-column:span 3;order:1}
+.departmentGrid.clinicalDetailed>.detailsToggle{grid-column:1/-1;order:3}
+.clsDetails{display:contents}
+.serviceGrid.serviceDetailed>.primaryCard{grid-column:span 1}
+.serviceGrid.serviceDetailed .clsDetails>.card{grid-column:span 2}
+.serviceGrid.serviceDetailed .clsDetails>.clsCombined[data-expanded=true]{grid-column:1/-1}
+.departmentGrid:not(.clinicalDetailed)>.primaryCard .body,.serviceGrid>.primaryCard .body{min-height:112px}
+.departmentGrid:not(.clinicalDetailed)>.primaryCard .bars{gap:3px}
+.serviceGrid>.primaryCard .pharmacyStatus{gap:8px}
+.serviceGrid>.primaryCard .pharmacyTrack{height:30px}
+@media(max-width:1100px){
+  .departmentGrid.clinicalDetailed{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .clinicalDetails>.card,.clinicalDetails>.card:nth-child(n+3),.departmentGrid.clinicalDetailed>.primaryCard{grid-column:span 1}
+  .departmentGrid.clinicalDetailed>.detailsToggle{grid-column:1/-1}
+  .serviceGrid.serviceDetailed>.primaryCard,.serviceGrid.serviceDetailed .clsDetails>.card{grid-column:1/-1}
+}
+.clsSeries{color:#334a63}
+.pharmacyLegend,.pharmacyLabel{color:#526981}
+.pharmacyLabel strong{color:#304963}
+.pharmacyTrack{background:#e7edf4}
+/* Expanded groups retain small, readable cards. */
+.clinicalDetailed .heading,.serviceDetailed .heading{min-height:42px;padding:8px}
+.clinicalDetailed .body,.serviceDetailed .body{min-height:135px;padding:8px;gap:6px}
+.clinicalDetailed .plot,.serviceDetailed .clsSeries .plot{height:90px}
+.clinicalDetailed .ringWrap svg{height:90px}
+.clinicalDetailed .readout strong{font-size:20px}
+.clinicalDetailed .bars{gap:5px}
+.clinicalDetailed .bars li>div{font-size:10px}
+.serviceDetailed .pharmacyTrack{height:24px}
+@media(max-width:680px){.serviceDetailed .clsSeries .plot{height:115px}}

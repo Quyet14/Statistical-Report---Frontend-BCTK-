@@ -28,7 +28,7 @@ test('hospital follows today until the user explicitly pins a date', async ({pag
   await keepSessionActive();
   await expect(date).toHaveValue('2026-11-20');
   await page.reload();
-  await expect(date).toHaveValue('2026-11-20');
+  await expect(date).toHaveValue('2026-11-27');
 });
 
 test('hospital preserves the original layout while displaying corrected source values', async ({page,request}) => {
@@ -49,13 +49,23 @@ test('hospital preserves the original layout while displaying corrected source v
   await page.getByRole('combobox',{name:'Thống kê',exact:true}).selectOption('day');
   const cards=page.getByRole('region',{name:'Chỉ số bệnh viện'});
   await expect(cards.getByRole('article')).toHaveCount(6);
-  for (const name of ['Lượt khám','Nhập viện','Xuất viện','Đang điều trị','Công suất giường','Thực thu']) await expect(cards.getByRole('heading',{name,exact:true})).toBeVisible();
+  for (const name of ['Lượt khám','Nhập viện','Xuất viện','Đang điều trị','Cấp cứu','Tổng doanh thu']) await expect(cards.getByRole('heading',{name,exact:true})).toBeVisible();
+  await expect(cards.getByRole('heading')).toHaveText(['Tổng doanh thu','Lượt khám','Đang điều trị','Cấp cứu','Nhập viện','Xuất viện']);
+  const metricTypography = await cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Cấp cứu',exact:true})}).evaluate(article => {
+    const title = article.querySelector('h3');
+    const value = title?.nextElementSibling?.firstElementChild;
+    return { title: title ? parseFloat(getComputedStyle(title).fontSize) : 0, value: value ? parseFloat(getComputedStyle(value).fontSize) : 0 };
+  });
+  expect(metricTypography.title).toBeGreaterThanOrEqual(13);
+  expect(metricTypography.value).toBeGreaterThanOrEqual(30);
   await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Lượt khám',exact:true})})).toContainText('1.756');
   await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Đang điều trị',exact:true})})).toContainText('825');
+  await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Cấp cứu',exact:true})})).toContainText('21');
   await expect(page.getByText(/Nguồn FPT|Chi tiết từ HIS|Tổng quan FPT/)).toHaveCount(0);
+  await page.getByRole('group',{name:'Biểu đồ hoạt động khoa/phòng',exact:true}).getByRole('button',{name:'Xem biểu đồ chi tiết',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Diễn biến lượt khám',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Cơ cấu lượt khám',exact:true})).toBeVisible();
-  await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Thực thu',exact:true})})).toContainText('200,58 triệu');
+  await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Tổng doanh thu',exact:true})})).toContainText('202.411.481');
   visits=1760;
   await expect(cards).toContainText('1.760');
   await page.screenshot({path:'test-results/hospital-fpt-source.png',fullPage:true});
@@ -63,8 +73,51 @@ test('hospital preserves the original layout while displaying corrected source v
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.setViewportSize({width:1400,height:1000});
   await page.getByRole('combobox',{name:'Thống kê',exact:true}).selectOption('month');
-  await expect(cards.getByRole('heading',{name:'Cấp cứu',exact:true})).toHaveCount(0);
+  await expect(cards.getByRole('article').filter({has:page.getByRole('heading',{name:'Cấp cứu',exact:true})})).toContainText('0');
   await expect(cards.getByRole('heading',{name:'Đang điều trị',exact:true})).toBeVisible();
+});
+
+test('hospital metrics compare each report period with its previous period', async ({ page, request }) => {
+  await request.get('http://127.0.0.1:3025/__test/admin');
+  const previousDates: Record<string, string> = { day: '2026-12-09', month: '2026-11-01', year: '2025-01-01' };
+  const requestedPeriods = new Set<string>();
+  await page.route('**/api/reports/hospital?**', route => {
+    const url = new URL(route.request().url());
+    const period = url.searchParams.get('period') ?? 'day';
+    const reportDate = url.searchParams.get('date') ?? '';
+    requestedPeriods.add(`${period}:${reportDate}`);
+    const previous = reportDate === previousDates[period];
+    return route.fulfill({ json: {
+      status: 'connected', revision: `${period}-${reportDate}`,
+      metrics: previous
+        ? { visits: 10, admissions: 6, discharges: 2, currentInpatients: 12, bedOccupancy: null, revenue: 100 }
+        : { visits: 20, admissions: 3, discharges: 5, currentInpatients: 8, bedOccupancy: null, revenue: 200 },
+      asOf: `${reportDate}T11:00:00`, generatedAt: new Date().toISOString(), cacheSeconds: 60,
+      trend: [], departments: [], breakdown: previous ? { routine: 6, emergency: 4 } : { routine: 17, emergency: 3 }, unavailable: {},
+    } });
+  });
+  await signIn(page);
+  await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
+  await page.goto('/reports/hospital');
+  const cards = page.getByRole('region', { name: 'Chỉ số bệnh viện' });
+  const comparison = (name: string) => cards.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) }).locator('[data-comparison]');
+  const visits = comparison('Lượt khám');
+  await expect(visits).toHaveAttribute('data-direction', 'up');
+  await expect(visits).toHaveAttribute('aria-label', 'Tăng 100% so với hôm qua');
+  await expect(visits).toHaveCSS('color', 'rgb(22, 133, 114)');
+  await expect(comparison('Cấp cứu')).toHaveAttribute('data-direction', 'down');
+  await expect(comparison('Tổng doanh thu')).toHaveAttribute('data-direction', 'up');
+  await expect.poll(() => requestedPeriods.has('day:2026-12-09')).toBe(true);
+
+  await page.getByRole('combobox', { name: 'Thống kê', exact: true }).selectOption('month');
+  const admissions = comparison('Nhập viện');
+  await expect(admissions).toHaveAttribute('data-direction', 'down');
+  await expect(admissions).toHaveAttribute('aria-label', 'Giảm 50% so với tháng trước');
+  await expect.poll(() => requestedPeriods.has('month:2026-11-01')).toBe(true);
+
+  await page.getByRole('combobox', { name: 'Thống kê', exact: true }).selectOption('year');
+  await expect(comparison('Xuất viện')).toHaveAttribute('data-direction', 'up');
+  await expect.poll(() => requestedPeriods.has('year:2025-01-01')).toBe(true);
 });
 
 test('public welcome introduces CareOps before login and keeps reports protected', async ({page}) => {
@@ -171,7 +224,7 @@ test('hospital report keeps connection settings off the web and supports mobile 
   await page.screenshot({ path: 'test-results/hospital-reports-mobile.png', fullPage: true });
 });
 
-test('collapsed navigation uses the available width and hospital filters survive navigation and reload', async ({ page, request }) => {
+test('collapsed navigation uses the available width and hospital report resets to today when reopened', async ({ page, request }) => {
   test.setTimeout(90000);
   await request.get('http://127.0.0.1:3025/__test/admin');
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -188,21 +241,22 @@ test('collapsed navigation uses the available width and hospital filters survive
   await page.goto('/reports/hospital');
   await page.getByRole('combobox', { name: 'Thống kê', exact: true }).selectOption('day');
   await page.getByLabel('Ngày tham chiếu', { exact: true }).fill('2026-11-18');
+  const today = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
   await page.goto('/employees');
   const reportRequests: string[] = [];
   page.on('request', req => { if (req.url().includes('/api/reports/hospital?')) reportRequests.push(req.url()); });
   await page.goto('/reports/hospital');
   await expect(page.getByRole('combobox', { name: 'Thống kê', exact: true })).toHaveValue('day');
-  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue('2026-11-18');
+  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue(today);
   await expect.poll(() => reportRequests.length).toBeGreaterThan(0);
-  expect(reportRequests.every(url => new URL(url).searchParams.get('period') === 'day' && new URL(url).searchParams.get('date') === '2026-11-18')).toBe(true);
+  expect(reportRequests.every(url => new URL(url).searchParams.get('period') === 'day' && new URL(url).searchParams.get('date') === today)).toBe(true);
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Thống kê', exact: true })).toHaveValue('day');
-  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue('2026-11-18');
+  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue(today);
   await page.getByRole('combobox', { name: 'Thống kê', exact: true }).selectOption('year');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Thống kê', exact: true })).toHaveValue('year');
-  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue('2026-11-18');
+  await expect(page.getByRole('combobox', { name: 'Thống kê', exact: true })).toHaveValue('day');
+  await expect(page.getByLabel('Ngày tham chiếu', { exact: true })).toHaveValue(today);
 });
 
 test('hospital report automatically refreshes without blanking the current snapshot', async ({ page, request }) => {
@@ -217,7 +271,7 @@ test('hospital report automatically refreshes without blanking the current snaps
   await page.route('**/api/reports/hospital?**', route => {
     requests++;
     return unavailable ? route.fulfill({ status: 503, json: { message: 'Unavailable' } }) : route.fulfill({ json: {
-      status: 'connected', metrics: { visits, admissions: 1, discharges: 0, currentInpatients: 2, bedOccupancy: 60, revenue: 150 },
+      status: 'connected', revision: `${visits}-${clsRequested}-${clsPerformed}-${clsWaiting}`, metrics: { visits, admissions: 1, discharges: 0, currentInpatients: 2, bedOccupancy: 60, revenue: 150 },
       bedSnapshot: { active: 100, occupied: 60, asOf: '2026-11-19T10:00:00' }, cash: { collected: 200, refunded: 50, invalid: 0 },
       asOf: '2026-11-19T10:00:00', generatedAt: new Date().toISOString(), cacheSeconds: 60,
       trend: [{ day: '2026-11-18', visits: Math.floor(visits / 2), admissions: 0 }, { day: '2026-11-19', visits: visits - Math.floor(visits / 2), admissions: 1 }], breakdown: { routine: visits, emergency: 0 }, departments: [{ id: 1, name: 'Khoa kiểm thử', visits, admissions: 1, discharges: 0, currentInpatients: 2, revenue: 150 }], unavailable: {},
@@ -233,20 +287,32 @@ test('hospital report automatically refreshes without blanking the current snaps
   await signIn(page);
   await page.clock.install();
   await page.goto('/reports/hospital');
-  const card = page.getByRole('article').first();
-  const clsCards = page.getByRole('region', { name: 'Chỉ định CLS theo ngày', exact: true });
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Lượt khám', exact: true }) });
+  const clinicalGroup = page.getByRole('group', { name: 'Biểu đồ hoạt động khoa/phòng', exact: true });
+  const serviceCharts = page.getByRole('group', { name: 'Biểu đồ dịch vụ CLS', exact: true });
+  await expect(clinicalGroup).toHaveAttribute('data-expanded', 'true');
+  await expect(serviceCharts).toHaveAttribute('data-expanded', 'true');
+  await expect(clinicalGroup.getByRole('region')).toHaveCount(2);
+  await expect(clinicalGroup.getByRole('region', { name: 'Diễn biến lượt khám', exact: true })).toHaveCount(0);
+  await clinicalGroup.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  await expect(serviceCharts.getByRole('region')).toHaveCount(1);
+  await expect(serviceCharts.getByRole('region', { name: 'Tình hình CLS', exact: true })).toHaveCount(0);
+  await serviceCharts.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  const clsCards = page.getByRole('region', { name: 'Tình hình CLS', exact: true });
+  await expect(clsCards).toHaveAttribute('data-expanded', 'false');
   await expect(card.getByText('10', { exact: true })).toBeVisible();
   await expect(clsCards.locator('strong').first()).toContainText('5');
   await expect(page.getByRole('list', { name: 'Số lượt chỉ định theo nhóm dịch vụ' }).getByRole('listitem')).toHaveCount(5);
   await expect(page.locator('#activity-board-heading')).toHaveText('Dịch vụ & khoa/phòng');
-  await expect(page.getByRole('group', { name: 'Biểu đồ hoạt động khoa/phòng', exact: true }).getByRole('region')).toHaveCount(7);
-  await expect(page.getByRole('group', { name: 'Biểu đồ dịch vụ CLS', exact: true }).getByRole('region')).toHaveCount(3);
+  await expect(clinicalGroup.getByRole('region')).toHaveCount(7);
+  await expect(serviceCharts.getByRole('region')).toHaveCount(5);
   await expect(page.getByRole('region', { name: 'Dịch vụ & khoa/phòng', exact: true }).getByRole('heading', { name: /^(Hoạt động theo khoa\/phòng|Nhóm dịch vụ CLS)$/ })).toHaveText(['Hoạt động theo khoa/phòng', 'Nhóm dịch vụ CLS']);
   await expect(page.getByRole('img', { name: 'Biểu đồ chỉ định CLS theo ngày' })).toBeVisible();
-  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Công suất giường', exact: true }) }).getByText('60', { exact: true })).toBeVisible();
-  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Thực thu', exact: true }) }).getByText('150', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Cấp cứu', exact: true }) }).getByText('0', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tổng doanh thu', exact: true }) }).getByText('150', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Chỉ số cận lâm sàng', { exact: true })).toHaveCount(0);
+  await clsCards.getByRole('button', { name: 'Thu gọn tình hình CLS', exact: true }).click();
   const board = page.getByRole('region', { name: 'Dịch vụ & khoa/phòng', exact: true });
   await expect(board.getByRole('region', { name: 'Theo dõi nhóm dịch vụ CLS', exact: true })).toBeVisible();
   await expect(board.getByRole('region', { name: 'Theo dõi hoạt động khoa/phòng', exact: true })).toBeVisible();
@@ -277,37 +343,90 @@ test('hospital report automatically refreshes without blanking the current snaps
   const departmentBounds = await board.getByRole('region', { name: 'Theo dõi hoạt động khoa/phòng', exact: true }).boundingBox();
   const serviceBounds = await board.getByRole('region', { name: 'Theo dõi nhóm dịch vụ CLS', exact: true }).boundingBox();
   expect(departmentBounds!.x).toBeLessThan(serviceBounds!.x);
-  const clinicalBounds = await page.getByRole('group', { name: 'Biểu đồ hoạt động khoa/phòng', exact: true }).boundingBox();
-  const clsBounds = await page.getByRole('group', { name: 'Biểu đồ dịch vụ CLS', exact: true }).boundingBox();
+  const clinicalBounds = await clinicalGroup.boundingBox();
+  const clsBounds = await serviceCharts.boundingBox();
+  expect(departmentBounds!.height).toBeLessThan(400);
+  expect(serviceBounds!.height).toBeLessThan(300);
   expect(departmentBounds!.x).toBeLessThan(clinicalBounds!.x);
-  expect(departmentBounds!.width).toBeLessThan(clinicalBounds!.width);
+  expect(departmentBounds!.width).toBeGreaterThan(clinicalBounds!.width);
   expect(Math.abs(departmentBounds!.y - clinicalBounds!.y)).toBeLessThan(3);
   expect(clsBounds!.x).toBeLessThan(serviceBounds!.x);
+  expect(serviceBounds!.width).toBeGreaterThan(clsBounds!.width);
   expect(serviceBounds!.y).toBeGreaterThan(departmentBounds!.y);
   expect(Math.abs(clsBounds!.y - serviceBounds!.y)).toBeLessThan(3);
+  await clinicalGroup.getByRole('button', { name: 'Ẩn biểu đồ chi tiết', exact: true }).click();
+  await serviceCharts.getByRole('button', { name: 'Ẩn biểu đồ chi tiết', exact: true }).click();
+  const compactDepartmentBounds = await board.getByRole('region', { name: 'Theo dõi hoạt động khoa/phòng', exact: true }).boundingBox();
+  const compactServiceBounds = await board.getByRole('region', { name: 'Theo dõi nhóm dịch vụ CLS', exact: true }).boundingBox();
+  const compactClinicalBounds = await clinicalGroup.boundingBox();
+  expect(compactClinicalBounds!.height).toBeLessThan(400);
+  expect(compactServiceBounds!.y - compactDepartmentBounds!.y).toBeLessThan(400);
+  expect(Math.abs(compactDepartmentBounds!.width - departmentBounds!.width)).toBeLessThan(3);
+  expect(Math.abs(compactServiceBounds!.width - serviceBounds!.width)).toBeLessThan(3);
+  const departmentTableFontSize = await board.getByRole('region', { name: 'Theo dõi hoạt động khoa/phòng', exact: true }).locator('table').evaluate(table => getComputedStyle(table).fontSize);
+  const serviceFeedFontSize = await board.getByRole('region', { name: 'Theo dõi nhóm dịch vụ CLS', exact: true }).locator('strong').first().evaluate(text => getComputedStyle(text).fontSize);
+  expect(Number.parseFloat(departmentTableFontSize)).toBeGreaterThanOrEqual(14);
+  expect(Number.parseFloat(serviceFeedFontSize)).toBeGreaterThanOrEqual(15);
   await page.screenshot({ path: 'test-results/hospital-live-board-desktop.png' });
+  await clinicalGroup.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  await serviceCharts.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  const pharmacyCard = serviceCharts.getByRole('region', { name: 'Tình hình phát thuốc', exact: true });
+  const clsDetailBounds = await clsCards.boundingBox();
+  const pharmacyBounds = await pharmacyCard.boundingBox();
+  expect(clsDetailBounds!.x).toBeLessThan(pharmacyBounds!.x);
+  expect(Math.abs(clsDetailBounds!.y - pharmacyBounds!.y)).toBeLessThan(3);
+  expect(clsDetailBounds!.width).toBeGreaterThan(pharmacyBounds!.width);
+  const clinicalDetailCards = [
+    page.getByRole('region', { name: 'Diễn biến lượt khám', exact: true }),
+    page.getByRole('region', { name: 'Nhập viện theo ngày', exact: true }),
+    page.getByRole('region', { name: 'Đang điều trị theo khoa', exact: true }),
+    page.getByRole('region', { name: 'Xuất viện theo khoa', exact: true }),
+    page.getByRole('region', { name: 'Cơ cấu lượt khám', exact: true }),
+    page.getByRole('region', { name: 'Sử dụng giường bệnh', exact: true }),
+    page.getByRole('region', { name: 'Doanh thu và hoàn trả', exact: true }),
+  ];
+  const clinicalDetailBounds = await Promise.all(clinicalDetailCards.map(card => card.boundingBox()));
+  expect(clinicalDetailBounds.slice(0, 4).every(bounds => Math.abs(bounds!.y - clinicalDetailBounds[0]!.y) < 3)).toBe(true);
+  expect(clinicalDetailBounds.slice(4).every(bounds => Math.abs(bounds!.y - clinicalDetailBounds[4]!.y) < 3)).toBe(true);
+  expect(clinicalDetailBounds[0]!.x).toBeLessThan(clinicalDetailBounds[1]!.x);
+  expect(clinicalDetailBounds[1]!.x).toBeLessThan(clinicalDetailBounds[2]!.x);
+  expect(clinicalDetailBounds[2]!.x).toBeLessThan(clinicalDetailBounds[3]!.x);
+  expect(clinicalDetailBounds[4]!.x).toBeLessThan(clinicalDetailBounds[5]!.x);
+  expect(clinicalDetailBounds[5]!.x).toBeLessThan(clinicalDetailBounds[6]!.x);
+  expect(clinicalDetailBounds[4]!.y).toBeGreaterThan(clinicalDetailBounds[0]!.y);
   const bedChart = page.getByRole('region', { name: 'Sử dụng giường bệnh', exact: true });
   await expect(bedChart.getByRole('img', { name: 'giường đang dùng: 60%', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Thu và hoàn trả', exact: true }).getByText('150', { exact: true }).first()).toBeVisible();
-  const clsChart = page.getByRole('region', { name: 'Chỉ định CLS theo ngày', exact: true });
-  await clsChart.getByRole('button', { name: 'Mở rộng biểu đồ Chỉ định CLS theo ngày', exact: true }).click();
-  await expect(clsChart).toHaveAttribute('data-expanded', 'true');
-  await clsChart.getByRole('button', { name: 'Thu gọn biểu đồ Chỉ định CLS theo ngày', exact: true }).click();
-  await clsChart.getByText('Xem số liệu đầy đủ', { exact: false }).click();
-  await expect(clsChart.getByRole('table')).toBeVisible();
-  await clsChart.getByText('Xem số liệu đầy đủ', { exact: false }).click();
+  await bedChart.getByRole('button', { name: 'Thu gọn biểu đồ Sử dụng giường bệnh', exact: true }).click();
+  await expect(bedChart.getByRole('img', { name: 'giường đang dùng: 60%', exact: true })).toBeHidden();
+  await bedChart.getByRole('button', { name: 'Mở rộng biểu đồ Sử dụng giường bệnh', exact: true }).click();
+  await expect(bedChart.getByRole('img', { name: 'giường đang dùng: 60%', exact: true })).toBeVisible();
+  await bedChart.getByRole('button', { name: 'Thu gọn biểu đồ Sử dụng giường bệnh', exact: true }).click();
+  const revenueChart = page.getByRole('region', { name: 'Doanh thu và hoàn trả', exact: true });
+  await expect(revenueChart.getByText('150', { exact: true }).first()).toBeVisible();
+  await revenueChart.getByRole('button', { name: 'Thu gọn biểu đồ Doanh thu và hoàn trả', exact: true }).click();
+  await expect(revenueChart.getByText('150', { exact: true }).first()).toBeHidden();
+  await revenueChart.getByRole('button', { name: 'Mở rộng biểu đồ Doanh thu và hoàn trả', exact: true }).click();
+  await expect(revenueChart.getByText('150', { exact: true }).first()).toBeVisible();
+  await revenueChart.getByRole('button', { name: 'Thu gọn biểu đồ Doanh thu và hoàn trả', exact: true }).click();
+  const clsChart = clsCards;
+  await clsChart.getByRole('button', { name: 'Thu gọn tình hình CLS', exact: true }).click();
+  await expect(clsChart.locator('div[hidden]')).toHaveCount(1);
+  await clsChart.getByRole('button', { name: 'Mở rộng tình hình CLS', exact: true }).click();
+  await expect(clsChart.locator('div[hidden]')).toHaveCount(0);
+  await clsChart.getByRole('button', { name: 'Thu gọn tình hình CLS', exact: true }).click();
   for (const width of [390, 768, 1400]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.getByRole('region', { name: 'Diễn biến lượt khám', exact: true }).scrollIntoViewIfNeeded();
-  const compactChartBounds = await page.getByRole('group', { name: 'Biểu đồ hoạt động khoa/phòng', exact: true }).boundingBox();
-  expect(compactChartBounds!.height).toBeLessThan(520);
+  const compactChartBounds = await clinicalGroup.boundingBox();
+  expect(compactChartBounds!.height).toBeLessThan(800);
   await page.screenshot({ path: 'test-results/hospital-chart-grid-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('region', { name: 'Sử dụng giường bệnh', exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/hospital-chart-grid-mobile.png' });
   await page.setViewportSize({ width: 1400, height: 1000 });
+  await clsCards.getByRole('button', { name: 'Mở rộng tình hình CLS', exact: true }).click();
   visits = 20; clsRequested = 15; clsPerformed = 12; clsWaiting = 3;
   await page.clock.runFor(5100);
   await expect(card.getByText('20', { exact: true })).toBeVisible();
@@ -339,9 +458,11 @@ test('hospital long lists return to a bounded scrolling frame after expand and c
     cls: { requested: 12, performed: 0, waiting: 12, trend: [], byServiceType: [], byServiceGroup: Array.from({ length: 12 }, (_, id) => ({ name: `Dịch vụ ${id + 1}`, requested: 1, performed: 0, waiting: 1 })) },
   } }));
   await signIn(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/reports/hospital');
   const board = page.getByRole('region', { name: 'Dịch vụ & khoa/phòng', exact: true });
   await expect(board.getByRole('region', { name: 'Theo dõi hoạt động khoa/phòng', exact: true })).toBeVisible();
+  await expect(board.getByRole('button', { name: 'Dừng chạy', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(board.getByRole('list', { name: 'Số lượt chỉ định theo nhóm dịch vụ', exact: true }).getByRole('listitem')).toHaveCount(12);
   const initialBoardHeight = await board.evaluate(el => el.clientHeight);
   for (const [regionName, listName] of [
@@ -351,8 +472,12 @@ test('hospital long lists return to a bounded scrolling frame after expand and c
     const region = page.getByRole('region', { name: regionName, exact: true });
     const list = page.getByLabel(listName, { exact: true });
     await expect(list).toHaveAttribute('data-expanded', 'false');
+    await list.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await list.evaluate(el => { el.scrollTop = 0; });
     const initialHeight = await list.evaluate(el => el.clientHeight);
-    expect(initialHeight).toBeLessThanOrEqual(360);
+    expect(initialHeight).toBeLessThanOrEqual(300);
     expect(await list.evaluate(el => el.scrollHeight)).toBeGreaterThan(initialHeight);
     await region.getByRole('button', { name: 'Xem tất cả', exact: true }).click();
     await expect(list).toHaveAttribute('data-expanded', 'true');
@@ -379,7 +504,7 @@ test('hospital annual report waits for its background job and displays results w
   await expect(page.locator('p[role="alert"]')).toHaveCount(0);
   ready = true;
   await page.clock.runFor(1100);
-  await expect(page.getByRole('article').first().getByText('123', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Lượt khám', exact: true }) }).getByText('123', { exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
 });
 
@@ -398,7 +523,7 @@ test('hospital daily report waits without a false stale snapshot and displays re
   await expect(page.getByText('Đang hiển thị bản trước', { exact: true })).toHaveCount(0);
   ready = true;
   await page.clock.runFor(1100);
-  await expect(page.getByRole('article').first().getByText('123', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Lượt khám', exact: true }) }).getByText('123', { exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
 });
 
@@ -416,7 +541,7 @@ test('hospital live report renders a changed snapshot as soon as the waiting res
   });
   await signIn(page);
   await page.goto('/reports/hospital');
-  const card = page.getByRole('article').first();
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Lượt khám', exact: true }) });
   await expect(card.getByText('10', { exact: true })).toBeVisible();
   await expect.poll(() => typeof deliver).toBe('function');
   visits = 20; revision = 'b'.repeat(64);
@@ -445,20 +570,52 @@ test('hospital SQL report renders aggregates, changes periods and labels stale d
   await page.goto('/reports/hospital');
   await expect(page.getByRole('heading', { name: 'Báo cáo bệnh viện', exact: true })).toBeVisible();
   const cspBaseline = await page.evaluate(() => window.cspViolations?.length ?? 0);
+  const reportScroller = page.locator('.dashboard-main');
+  await expect(reportScroller).toHaveCSS('overflow-y', 'auto');
+  const clinicalCharts = page.getByRole('group', { name: 'Biểu đồ hoạt động khoa/phòng', exact: true });
+  await expect(clinicalCharts).toHaveAttribute('data-expanded', 'true');
+  await expect(clinicalCharts.getByRole('region')).toHaveCount(2);
+  await expect.poll(() => reportScroller.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
   const visitsCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Lượt khám', exact: true }) });
   await expect(visitsCard.getByText('123', { exact: true })).toBeVisible();
+  const visitsChart = page.getByRole('region', { name: 'Diễn biến lượt khám', exact: true });
+  await expect(visitsChart).toHaveCount(0);
+  await clinicalCharts.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  const expandedVisitsChart = page.getByRole('region', { name: 'Diễn biến lượt khám', exact: true });
+  await expect(expandedVisitsChart).toHaveAttribute('data-expanded', 'false');
   await expect(page.getByRole('img', { name: 'Biểu đồ lượt khám theo ngày' })).toBeVisible();
+  await expandedVisitsChart.getByRole('button', { name: 'Thu gọn biểu đồ Diễn biến lượt khám', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Biểu đồ lượt khám theo ngày' })).toBeHidden();
+  await expandedVisitsChart.getByRole('button', { name: 'Mở rộng biểu đồ Diễn biến lượt khám', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Biểu đồ lượt khám theo ngày' })).toBeVisible();
+  await clinicalCharts.getByRole('button', { name: 'Thu gọn Biểu đồ hoạt động khoa/phòng', exact: true }).click();
+  await expect(reportScroller).toHaveCSS('overflow-y', 'auto');
   await expect(page.getByRole('heading', { name: 'Dịch vụ & khoa/phòng' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Chỉ định CLS theo ngày', exact: true }).locator('strong').first()).toContainText('14');
+  const serviceCharts = page.getByRole('group', { name: 'Biểu đồ dịch vụ CLS', exact: true });
+  await expect(serviceCharts).toHaveAttribute('data-expanded', 'true');
+  await expect(serviceCharts.getByRole('region')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Tình hình CLS', exact: true })).toHaveCount(0);
+  await serviceCharts.getByRole('button', { name: 'Xem biểu đồ chi tiết', exact: true }).click();
+  const clsChart = page.getByRole('region', { name: 'Tình hình CLS', exact: true });
+  await expect(clsChart).toHaveAttribute('data-expanded', 'false');
+  await expect(clsChart.locator('div[hidden]')).toHaveCount(0);
+  await clsChart.getByRole('button', { name: 'Thu gọn tình hình CLS', exact: true }).click();
+  await expect(clsChart.locator('div[hidden]')).toHaveCount(1);
+  await clsChart.getByRole('button', { name: 'Mở rộng tình hình CLS', exact: true }).click();
+  await expect(clsChart.locator('div[hidden]')).toHaveCount(0);
+  await expect(clsChart.locator('strong').first()).toContainText('14');
+  await clsChart.getByRole('button', { name: 'Thu gọn tình hình CLS', exact: true }).click();
+  await serviceCharts.getByRole('button', { name: 'Thu gọn Biểu đồ dịch vụ CLS', exact: true }).click();
+  await expect(reportScroller).toHaveCSS('overflow-y', 'auto');
   await expect(page.getByRole('rowheader', { name: 'Khoa kiểm thử', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(1);
   await page.getByRole('combobox', { name: 'Thống kê', exact: true }).selectOption('year');
   await expect(visitsCard.getByText('456', { exact: true })).toBeVisible();
   unavailable = true;
   await page.getByRole('button', { name: /Tải lại/ }).click();
   await expect(page.locator('p[role="status"]')).toContainText('Chưa cập nhật được số liệu mới');
   await expect(visitsCard.getByText('456', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('Chưa có dữ liệu', { exact: true })).toHaveCount(1);
   unavailable = false;
   await page.getByRole('button', { name: /Tải lại/ }).click();
   await expect(visitsCard.getByText('456', { exact: true })).toBeVisible();

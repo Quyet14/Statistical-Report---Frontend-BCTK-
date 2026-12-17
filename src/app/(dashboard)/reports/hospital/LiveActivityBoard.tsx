@@ -8,9 +8,12 @@ type Service = { name: string; requested: number; performed: number; waiting: nu
 type Department = { id: number | null; name: string; visits: number; admissions: number; discharges: number; currentInpatients: number; revenue: number | null };
 const n = (value: number | null) => value == null ? "—" : new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value);
 function Value({ value }: { value: number | null }) { return <span key={String(value)} className={s.value}>{n(value)}</span>; }
-const motionQuery = '(prefers-reduced-motion: reduce)';
-const subscribeMotion = (changed: () => void) => { const query = matchMedia(motionQuery); query.addEventListener('change', changed); return () => query.removeEventListener('change', changed); };
-
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const subscribeMotion = (changed: () => void) => {
+  const query = matchMedia(motionQuery);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
 function Feed({ title, count, running, children, label }: { title: string; count: number; running: boolean; children: ReactNode; label: string }) {
   const viewport = useRef<HTMLDivElement>(null);
   const hovering = useRef(false);

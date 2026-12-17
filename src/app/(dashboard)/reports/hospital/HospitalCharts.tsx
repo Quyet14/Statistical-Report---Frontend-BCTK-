@@ -11,12 +11,14 @@ const n = (v: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits:
 const short = (v: number) => Math.abs(v) >= 1e9 ? `${n(v / 1e9)} tỷ` : Math.abs(v) >= 1e6 ? `${n(v / 1e6)} tr` : n(v);
 const day = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)}`;
 
-export function ChartCard({ title, subtitle, tone = "blue", children, icon = "line" }: { title: string; subtitle: string; tone?: Tone; children: ReactNode; icon?: "line" | "ring" | "bar" }) {
-  const [expanded, setExpanded] = useState(false);
+export function ChartCard({ title, subtitle, tone = "blue", children, icon = "line", groupExpanded, prominent = false }: { title: string; subtitle: string; tone?: Tone; children: ReactNode; icon?: "line" | "ring" | "bar"; groupExpanded: boolean; prominent?: boolean }) {
+  const [override, setOverride] = useState<boolean | null>(null);
+  const contentVisible = override ?? groupExpanded;
+  const expanded = override === true;
   const id = useId();
-  return <section className={s.card} data-tone={tone} data-expanded={expanded} aria-labelledby={id}>
-    <header className={s.heading}><span className={s.icon}>{icon === "ring" ? <PieChartOutlined /> : icon === "bar" ? <BarChartOutlined /> : <LineChartOutlined />}</span><div><h3 id={id}>{title}</h3><p>{subtitle}</p></div><button type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} aria-label={`${expanded ? "Thu gọn" : "Mở rộng"} biểu đồ ${title}`} title={expanded ? "Thu gọn" : "Mở rộng"}>{expanded ? <CompressOutlined /> : <ExpandOutlined />}</button></header>
-    <div className={s.body}>{children}</div>
+  return <section className={`${s.card} ${prominent ? s.primaryCard : ""}`} data-tone={tone} data-expanded={expanded} data-chart-card aria-labelledby={id}>
+    <header className={s.heading}><span className={s.icon}>{icon === "ring" ? <PieChartOutlined /> : icon === "bar" ? <BarChartOutlined /> : <LineChartOutlined />}</span><div><h3 id={id}>{title}</h3><p>{subtitle}</p></div><button type="button" onClick={() => setOverride(value => !(value ?? groupExpanded))} aria-expanded={contentVisible} aria-controls={`${id}-content`} aria-label={`${contentVisible ? "Thu gọn" : "Mở rộng"} biểu đồ ${title}`} title={contentVisible ? "Thu gọn" : "Mở rộng"}>{contentVisible ? <CompressOutlined /> : <ExpandOutlined />}</button></header>
+    <div id={`${id}-content`} className={s.body} hidden={!contentVisible}>{children}</div>
   </section>;
 }
 
@@ -45,21 +47,23 @@ function ChartEmpty({ text = "Chưa có dữ liệu biểu đồ" }: { text?: st
   return <div className={s.empty}><BarChartOutlined /><span>{text}</span></div>;
 }
 
-function CombinedClsChart({ cls, period }: { cls: NonNullable<HospitalData["cls"]>; period: string }) {
-  const [expanded, setExpanded] = useState(false);
+function CombinedClsChart({ cls, period, groupExpanded }: { cls: NonNullable<HospitalData["cls"]>; period: string; groupExpanded: boolean }) {
+  const [override, setOverride] = useState<boolean | null>(null);
+  const contentVisible = override ?? groupExpanded;
+  const expanded = override === true;
   const id = useId();
   const options = [
     { key: "requested" as const, label: "Chỉ định", total: cls.requested, tone: "violet" },
     { key: "performed" as const, label: "Đã thực hiện", total: cls.performed, tone: "mint" },
     { key: "waiting" as const, label: "Chờ kết quả", total: cls.waiting, tone: "amber" },
   ];
-  return <section className={`${s.card} ${s.clsCombined}`} data-tone="violet" data-expanded={expanded} aria-labelledby={id}>
+  return <section className={`${s.card} ${s.clsCombined}`} data-tone="violet" data-expanded={expanded} data-chart-card aria-labelledby={id}>
     <header className={s.heading}>
       <span className={s.icon}><LineChartOutlined /></span>
       <div><h3 id={id}>Tình hình CLS</h3><p>{period} · Chỉ định, thực hiện và chờ kết quả</p></div>
-      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${expanded ? "Thu gọn" : "Mở rộng"} tình hình CLS`}>{expanded ? <CompressOutlined /> : <ExpandOutlined />}</button>
+      <button type="button" onClick={() => setOverride(value => !(value ?? groupExpanded))} aria-expanded={contentVisible} aria-controls={`${id}-content`} aria-label={`${contentVisible ? "Thu gọn" : "Mở rộng"} tình hình CLS`}>{contentVisible ? <CompressOutlined /> : <ExpandOutlined />}</button>
     </header>
-    <div className={s.body}>
+    <div id={`${id}-content`} className={s.body} hidden={!contentVisible}>
       <div className={s.clsOverview}>
         {options.map((option) => <section className={s.clsSeries} data-tone={option.tone} key={option.key} aria-label={`CLS ${option.label.toLowerCase()}`}>
           <h4>{option.label}<strong>{n(option.total)}</strong></h4>
@@ -117,26 +121,49 @@ type HospitalData = {
 };
 
 export function HospitalCharts({ data, period, section }: { data: HospitalData | null; period: string; section: "clinical" | "cls" }) {
+  const [expanded, setExpanded] = useState(true);
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const chartProps = { groupExpanded: expanded };
+  const detailsId = useId();
   const revenueRows = data?.cash && data.metrics.revenue != null ? [
     ...(data.fptSummary ? [{ name: "Tổng doanh thu", value: data.fptSummary.revenue }] : []),
     { name: "Đã thu", value: data.cash.collected },
     { name: "Hoàn trả", value: data.cash.refunded },
     { name: "Thực thu sau hoàn trả", value: data.metrics.revenue },
   ] : [];
-  return <div className={`${s.group} ${s.embedded}`} role="group" aria-label={section === "clinical" ? "Biểu đồ hoạt động khoa/phòng" : "Biểu đồ dịch vụ CLS"}>
-    <div className={section === "clinical" ? s.departmentGrid : s.serviceGrid}>
+  const label = section === "clinical" ? "Biểu đồ hoạt động khoa/phòng" : "Biểu đồ dịch vụ CLS";
+  return <section className={`${s.group} ${s.embedded}`} role="group" aria-label={label} data-expanded={expanded} data-details-visible={detailsVisible}>
+    <header className={s.groupHeading}>
+      <h3>{label}</h3>
+      <button type="button" onClick={() => { setExpanded(value => !value); if (expanded) setDetailsVisible(false); }} aria-expanded={expanded} aria-label={`${expanded ? "Thu gọn" : "Mở rộng"} ${label}`}>
+        {expanded ? <CompressOutlined /> : <ExpandOutlined />}
+      </button>
+    </header>
+    {expanded && <div className={`${section === "clinical" ? s.departmentGrid : s.serviceGrid}${section === "clinical" && detailsVisible ? ` ${s.clinicalDetailed}` : ""}${section === "cls" && detailsVisible ? ` ${s.serviceDetailed}` : ""}`}>
       {section === "clinical" ? <>
-    <ChartCard title="Diễn biến lượt khám" subtitle={period} tone="blue">{data ? <SeriesChart points={data.trend.map(p => ({ day: p.day, value: p.visits }))} label="Biểu đồ lượt khám theo ngày" /> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Nhập viện theo ngày" subtitle={period} tone="violet">{data ? <SeriesChart points={data.trend.map(p => ({ day: p.day, value: p.admissions }))} kind="column" label="Biểu đồ nhập viện theo ngày" /> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Đang điều trị theo khoa" subtitle="Tại thời điểm chốt số liệu" tone="rose" icon="bar">{data ? <Bars rows={data.departments.map(d => ({ name: d.name, value: d.currentInpatients }))} unit="bệnh án" /> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Xuất viện theo khoa" subtitle={`${data ? n(data.metrics.discharges) : "—"} lượt trong kỳ`} tone="mint" icon="bar">{data ? <Bars rows={data.departments.map(d => ({ name: d.name, value: d.discharges }))} /> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Cơ cấu lượt khám" subtitle="Khám thường và cấp cứu" tone="violet" icon="ring">{data ? <><Ring value={data.breakdown.routine} total={data.metrics.visits} center={short(data.metrics.visits)} caption="phiếu khám" /><div className={s.keyValues}><span><i />Khám thường <b>{n(data.breakdown.routine)}</b></span><span><i />Cấp cứu <b>{n(data.breakdown.emergency)}</b></span></div><ChartData rows={[{ name: "Khám thường", value: data.breakdown.routine }, { name: "Cấp cứu", value: data.breakdown.emergency }]} unit="phiếu khám" /></> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Sử dụng giường bệnh" subtitle="Trạng thái hiện tại trong HIS" tone="amber" icon="ring">{data?.bedSnapshot && data.metrics.bedOccupancy != null ? <><Ring value={data.bedSnapshot.occupied} total={data.bedSnapshot.active} center={`${n(data.metrics.bedOccupancy)}%`} caption="giường đang dùng" /><div className={s.keyValues}><span><i />Đang dùng <b>{n(data.bedSnapshot.occupied)}</b></span><span><i />Còn trống <b>{n(Math.max(0, data.bedSnapshot.active - data.bedSnapshot.occupied))}</b></span></div><p className={s.note}>{n(data.bedSnapshot.active)} giường hoạt động · {data.bedSnapshot.asOf.replace("T", " ")}</p></> : <ChartEmpty />}</ChartCard>
-    <ChartCard title="Doanh thu và hoàn trả" subtitle="Tổng doanh thu · đã thu · hoàn trả · thực thu" tone="cyan" icon="bar">{data?.cash && data.metrics.revenue != null && data.cash.invalid === 0 ? <><div className={s.readout}><span>Thực thu sau hoàn trả</span><strong title={`${n(data.metrics.revenue)} VNĐ`}>{short(data.metrics.revenue)}</strong></div><Bars compact showData={false} rows={revenueRows.slice(0, -1)} unit="VNĐ" /><ChartData rows={revenueRows} unit="VNĐ" /></> : <ChartEmpty />}</ChartCard>
+    {detailsVisible && <>
+      <div className={s.clinicalDetails} id={detailsId}>
+      <ChartCard {...chartProps} title="Diễn biến lượt khám" subtitle={period} tone="blue">{data ? <SeriesChart points={data.trend.map(p => ({ day: p.day, value: p.visits }))} label="Biểu đồ lượt khám theo ngày" /> : <ChartEmpty />}</ChartCard>
+      <ChartCard {...chartProps} title="Nhập viện theo ngày" subtitle={period} tone="violet">{data ? <SeriesChart points={data.trend.map(p => ({ day: p.day, value: p.admissions }))} kind="column" label="Biểu đồ nhập viện theo ngày" /> : <ChartEmpty />}</ChartCard>
+      <ChartCard {...chartProps} title="Cơ cấu lượt khám" subtitle="Khám thường và cấp cứu" tone="violet" icon="ring">{data ? <><Ring value={data.breakdown.routine} total={data.metrics.visits} center={short(data.metrics.visits)} caption="phiếu khám" /><div className={s.keyValues}><span><i />Khám thường <b>{n(data.breakdown.routine)}</b></span><span><i />Cấp cứu <b>{n(data.breakdown.emergency)}</b></span></div><ChartData rows={[{ name: "Khám thường", value: data.breakdown.routine }, { name: "Cấp cứu", value: data.breakdown.emergency }]} unit="phiếu khám" /></> : <ChartEmpty />}</ChartCard>
+      <ChartCard {...chartProps} title="Sử dụng giường bệnh" subtitle="Trạng thái hiện tại trong HIS" tone="amber" icon="ring">{data?.bedSnapshot && data.metrics.bedOccupancy != null ? <><Ring value={data.bedSnapshot.occupied} total={data.bedSnapshot.active} center={`${n(data.metrics.bedOccupancy)}%`} caption="giường đang dùng" /><div className={s.keyValues}><span><i />Đang dùng <b>{n(data.bedSnapshot.occupied)}</b></span><span><i />Còn trống <b>{n(Math.max(0, data.bedSnapshot.active - data.bedSnapshot.occupied))}</b></span></div><p className={s.note}>{n(data.bedSnapshot.active)} giường hoạt động · {data.bedSnapshot.asOf.replace("T", " ")}</p></> : <ChartEmpty />}</ChartCard>
+      <ChartCard {...chartProps} title="Doanh thu và hoàn trả" subtitle="Tổng doanh thu · đã thu · hoàn trả · thực thu" tone="cyan" icon="bar">{data?.cash && data.metrics.revenue != null && data.cash.invalid === 0 ? <><div className={s.readout}><span>Thực thu sau hoàn trả</span><strong title={`${n(data.metrics.revenue)} VNĐ`}>{short(data.metrics.revenue)}</strong></div><Bars compact showData={false} rows={revenueRows.slice(0, -1)} unit="VNĐ" /><ChartData rows={revenueRows} unit="VNĐ" /></> : <ChartEmpty />}</ChartCard>
+      </div>
+    </>}
+    <ChartCard {...chartProps} title="Đang điều trị theo khoa" subtitle="Tại thời điểm chốt số liệu" tone="rose" icon="bar" prominent>{data ? <Bars rows={data.departments.map(d => ({ name: d.name, value: d.currentInpatients }))} unit="bệnh án" /> : <ChartEmpty />}</ChartCard>
+    <ChartCard {...chartProps} title="Xuất viện theo khoa" subtitle={`${data ? n(data.metrics.discharges) : "—"} lượt trong kỳ`} tone="mint" icon="bar" prominent>{data ? <Bars rows={data.departments.map(d => ({ name: d.name, value: d.discharges }))} /> : <ChartEmpty />}</ChartCard>
+    <button className={s.detailsToggle} type="button" aria-label={detailsVisible ? "Ẩn biểu đồ chi tiết" : "Xem biểu đồ chi tiết"} aria-expanded={detailsVisible} aria-controls={detailsId} onClick={() => setDetailsVisible(value => !value)}>
+      {detailsVisible ? <CompressOutlined /> : <ExpandOutlined />}{detailsVisible ? "Ẩn biểu đồ chi tiết" : "Xem biểu đồ chi tiết"}
+    </button>
       </> : <>
-      {data?.cls ? <CombinedClsChart cls={data.cls} period={period} /> : <ChartCard title="Tình hình CLS" subtitle={period} tone="violet"><ChartEmpty /></ChartCard>}
-      <ChartCard title="Tình hình phát thuốc" subtitle="Tổng toa theo nguồn kê" tone="cyan" icon="bar">{data?.pharmacy ? <><PharmacyStatus rows={data.pharmacy.categories} /><ChartData rows={data.pharmacy.categories.flatMap((row) => [{ name: `${row.name} - Đã phát`, value: row.dispensed }, { name: `${row.name} - Chờ phát`, value: row.waiting }])} unit="toa" /></> : <ChartEmpty />}</ChartCard>
+      {detailsVisible && <div className={s.clsDetails} id={detailsId}>
+        {data?.cls ? <CombinedClsChart {...chartProps} cls={data.cls} period={period} /> : <ChartCard {...chartProps} title="Tình hình CLS" subtitle={period} tone="violet"><ChartEmpty /></ChartCard>}
+      </div>}
+    <ChartCard {...chartProps} title="Tình hình phát thuốc" subtitle="Tổng toa theo nguồn kê" tone="cyan" icon="bar" prominent>{data?.pharmacy ? <><PharmacyStatus rows={data.pharmacy.categories} /><ChartData rows={data.pharmacy.categories.flatMap((row) => [{ name: `${row.name} - Đã phát`, value: row.dispensed }, { name: `${row.name} - Chờ phát`, value: row.waiting }])} unit="toa" /></> : <ChartEmpty />}</ChartCard>
+      <button className={s.detailsToggle} type="button" aria-label={detailsVisible ? "Ẩn biểu đồ chi tiết" : "Xem biểu đồ chi tiết"} aria-expanded={detailsVisible} aria-controls={detailsId} onClick={() => setDetailsVisible(value => !value)}>
+        {detailsVisible ? <CompressOutlined /> : <ExpandOutlined />}{detailsVisible ? "Ẩn biểu đồ chi tiết" : "Xem biểu đồ chi tiết"}
+      </button>
       </>}
-    </div>
-  </div>;
+    </div>}
+  </section>;
 }
