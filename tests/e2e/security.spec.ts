@@ -125,20 +125,19 @@ test('public welcome introduces CareOps before login and keeps reports protected
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', {level:1})).toContainText('Một nền tảng.');
   await expect(page.locator('.sidebar-panel')).toHaveCount(0);
-  await expect(page.getByRole('img', {name:/Mô hình minh họa 3D/})).toBeVisible();
+  await expect(page.getByRole('img', {name:/Minh họa 3D/})).toBeVisible();
   for (const width of [1440,768,390,320]) {
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole('link',{name:'Đăng nhập hệ thống',exact:true})).toBeVisible();
   }
   await page.setViewportSize({width:1440,height:1000});
-  await page.getByRole('link',{name:'Vào trang đăng nhập',exact:false}).scrollIntoViewIfNeeded();
-  await expect(page.getByRole('link',{name:'Vào trang đăng nhập',exact:false})).toBeInViewport();
+  await expect(page.getByRole('link',{name:'Đăng nhập hệ thống',exact:true})).toHaveCount(1);
+  await expect(page.getByRole('link',{name:'Đăng nhập hệ thống',exact:true})).toHaveAttribute('href','/login');
   await page.evaluate(() => scrollTo(0,0));
   await page.screenshot({path:'test-results/welcome-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole('link',{name:'Vào trang đăng nhập',exact:false}).scrollIntoViewIfNeeded();
-  await expect(page.getByRole('link',{name:'Vào trang đăng nhập',exact:false})).toBeInViewport();
+  await expect(page.getByRole('link',{name:'Đăng nhập hệ thống',exact:true})).toBeInViewport();
   await page.evaluate(() => scrollTo(0,0));
   await page.screenshot({path:'test-results/welcome-mobile.png',fullPage:true});
   await page.getByRole('link',{name:'Đăng nhập hệ thống',exact:true}).click();
@@ -1000,7 +999,14 @@ test('read-only task dependencies have no editing controls', async ({ page, requ
   await page.route('**/api/work/dependencies/capabilities', route => route.fulfill({ json: { enabled: true } }));
   await page.route('**/api/work/tasks/901/dependencies', route => route.fulfill({ json: { items: [{id: 800, title: 'Việc đã hoàn tất', completed: true}], blocked: false, canEdit: false } }));
   await signIn(page);
-  const panel = page.locator('.task-dependencies').first(); await panel.locator('summary').click();
+  const panel = page.locator('.task-dependencies').first();
+  const dependencyResponse = page.waitForResponse(response => response.url().includes('/api/work/tasks/901/dependencies'));
+  const summary = panel.locator('summary');
+  await summary.scrollIntoViewIfNeeded();
+  await summary.focus();
+  await summary.press('Enter');
+  await expect(panel).toHaveAttribute('open', '');
+  expect((await dependencyResponse).status()).toBe(200);
   await expect(panel).toContainText('Đã đủ điều kiện bắt đầu.');
   await expect(panel.getByRole('button')).toHaveCount(0);
 });

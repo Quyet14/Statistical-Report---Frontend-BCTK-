@@ -36,7 +36,7 @@
 @media(hover:hover){.controls button:hover,.feedHeading button:hover{background:#243d5d;color:#f0f6ff;border-color:#587ca4}}
 .viewport{height:280px}.heading{padding:10px 13px}.feedHeading{min-height:44px;padding:8px 11px}@media(max-width:680px){.viewport{height:310px}}
 /* Related information shares the same row instead of separate full-width blocks. */
-.mosaic{display:grid;gap:12px;padding:11px}.departmentRow,.serviceRow{display:grid;gap:11px;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr);align-items:stretch}.serviceRow{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.departmentFeed,.departmentCharts,.serviceCharts,.serviceFeed{min-width:0}.departmentFeed>.feed,.serviceFeed>.feed{height:100%;display:flex;flex-direction:column}.departmentFeed .viewport{height:0;min-height:300px;flex:1}.serviceFeed .viewport{height:0;min-height:165px;flex:1}.departmentFeed .viewport[data-expanded=true],.serviceFeed .viewport[data-expanded=true]{height:auto;flex:none;min-height:0}.table{font-size:10px}.table th,.table td{padding:9px 6px}.table thead th{font-size:9px;white-space:normal}.table tbody th{min-width:95px;max-width:125px;font-size:10px}.serviceRow .services{gap:7px;padding:8px}.serviceRow .services li{padding:9px}.serviceRow .serviceTitle strong{font-size:15px}.serviceRow .serviceNumbers{font-size:13px;margin-top:6px}
+.mosaic{display:grid;gap:12px;padding:11px}.departmentRow,.serviceRow{display:grid;gap:11px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:stretch}.serviceRow{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.departmentFeed,.departmentCharts,.serviceCharts,.serviceFeed{min-width:0}.departmentFeed>.feed,.serviceFeed>.feed{height:100%;display:flex;flex-direction:column}.departmentFeed .viewport{height:0;min-height:300px;flex:1}.serviceFeed .viewport{height:0;min-height:165px;flex:1}.departmentFeed .viewport[data-expanded=true],.serviceFeed .viewport[data-expanded=true]{height:auto;flex:none;min-height:0}.table{font-size:10px}.table th,.table td{padding:9px 6px}.table thead th{font-size:9px;white-space:normal}.table tbody th{min-width:95px;max-width:125px;font-size:10px}.serviceRow .services{gap:7px;padding:8px}.serviceRow .services li{padding:9px}.serviceRow .serviceTitle strong{font-size:15px}.serviceRow .serviceNumbers{font-size:13px;margin-top:6px}
 @media(max-width:1100px){.departmentRow{grid-template-columns:minmax(0,1fr)}.departmentFeed .viewport{height:250px;min-height:0;flex:none}.serviceRow{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
 @media(max-width:680px){.mosaic{padding:9px;gap:12px}.departmentRow,.serviceRow{grid-template-columns:minmax(0,1fr)}.departmentFeed .viewport{height:280px}.serviceFeed .viewport{height:310px;min-height:0;flex:none}.table{font-size:11px}.table th,.table td{padding:10px 8px}}
 
@@ -73,8 +73,8 @@
   .board{display:flex;min-height:0;flex:1;flex-direction:column}
   .mosaic{min-height:0;flex:1;grid-template-rows:minmax(0,1.1fr) minmax(0,.9fr);gap:8px;padding:8px}
   .departmentRow,.serviceRow{min-height:0;overflow:hidden;gap:8px}
-  .departmentRow{grid-template-columns:minmax(0,1.35fr) minmax(0,1.2fr)}
-  .serviceRow{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+  .departmentRow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  .serviceRow{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
   .departmentFeed,.serviceFeed{display:flex;width:100%;min-width:0;min-height:0;align-self:stretch}
   .departmentFeed>.feed,.serviceFeed>.feed{width:100%;min-width:0;height:auto;min-height:0;flex:none}
   .departmentFeed .viewport[data-expanded=false]{height:300px;max-height:300px;min-height:0;flex:none;overflow:auto;overscroll-behavior:contain}
@@ -91,15 +91,15 @@
 .departmentRow:has([data-details-visible="true"]) .departmentCharts,.serviceRow:has([data-details-visible="true"]) .serviceCharts{padding:12px;border:1px solid #dce5f0;border-radius:14px;background:linear-gradient(145deg,#f8fbff,#fff)}
 /* Keep details compact beside their related lists on desktop. */
 @media(min-width:1101px){
-.departmentRow:has([data-details-visible="true"]){grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:start}
-.serviceRow:has([data-details-visible="true"]){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:start}
+.departmentRow:has([data-details-visible="true"]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:start}
+.serviceRow:has([data-details-visible="true"]){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:start}
 .departmentRow:has([data-details-visible="true"]) .departmentCharts,.serviceRow:has([data-details-visible="true"]) .serviceCharts{padding:0;border:0;background:transparent}
 }
 .departmentFeed .viewport[data-expanded=false]{height:260px;max-height:260px;min-height:0;flex:none}
 .serviceFeed .viewport[data-expanded=false]{height:220px;max-height:220px;min-height:0;flex:none}
 .feedHeading{padding:9px 11px}.feedHeading h3{font-size:12px}
 .table th,.table td{padding:8px 9px;font-size:11px}.table thead th{font-size:10px}
-.serviceRow .services li{padding:8px 10px}.serviceRow .serviceTitle strong{font-size:12px}.serviceRow .serviceNumbers{font-size:11px;margin-top:5px}
+.serviceRow .services li{padding:8px 10px}.serviceRow .serviceTitle strong{font-size:15px}.serviceRow .serviceNumbers{font-size:13px;margin-top:5px}
 /* Fill the height beside expanded charts with additional visible source rows. */
 @media(min-width:1101px){
 .departmentRow:has([data-details-visible="true"]){align-items:stretch}
@@ -111,16 +111,17 @@
 .serviceRow:has([data-details-visible="true"]) .serviceFeed>.feed{height:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 .serviceRow:has([data-details-visible="true"]) .serviceFeed .viewport[data-expanded=false]{height:0;max-height:none;min-height:220px;flex:1;overflow:auto}
 }
-/* Bound the detail row so flex/grid sizing cannot expand the entire source table. */
+/* Keep feeds at their normal viewport size while chart details use natural page height. */
 @media(min-width:1101px){
-.departmentRow:has([data-details-visible="true"]){height:640px;max-height:640px;min-height:0;align-items:stretch;overflow:hidden}
-.departmentRow:has([data-details-visible="true"]) .departmentFeed{height:100%;min-height:0;overflow:hidden}
-.departmentRow:has([data-details-visible="true"]) .departmentFeed>.feed{height:100%;min-height:0;overflow:hidden}
-.departmentRow:has([data-details-visible="true"]) .departmentFeed .viewport[data-expanded=false]{height:0;min-height:0;max-height:none;flex:1;overflow:auto}
-.departmentRow:has([data-details-visible="true"]) .departmentCharts{height:100%;min-height:0;overflow:auto;scrollbar-width:thin}
-.serviceRow:has([data-details-visible="true"]){height:400px;max-height:400px;min-height:0;align-items:stretch;overflow:hidden}
-.serviceRow:has([data-details-visible="true"]) .serviceFeed,.serviceRow:has([data-details-visible="true"]) .serviceFeed>.feed{height:100%;min-height:0;overflow:hidden}
-.serviceRow:has([data-details-visible="true"]) .serviceFeed .viewport[data-expanded=false]{height:0;min-height:0;max-height:none;flex:1;overflow:auto}
-.serviceRow:has([data-details-visible="true"]) .serviceCharts{height:100%;min-height:0;overflow:auto;scrollbar-width:thin}
+.departmentRow:has([data-details-visible="true"]){height:auto;max-height:none;min-height:0;align-items:start;overflow:visible}
+.departmentRow:has([data-details-visible="true"]) .departmentFeed{height:auto;min-height:0;align-self:start;overflow:visible}
+.departmentRow:has([data-details-visible="true"]) .departmentFeed>.feed{height:auto;min-height:0;flex:none;overflow:hidden}
+.departmentRow:has([data-details-visible="true"]) .departmentFeed .viewport[data-expanded=false]{height:260px;min-height:0;max-height:260px;flex:none;overflow:auto}
+.departmentRow:has([data-details-visible="true"]) .departmentCharts{height:auto;min-height:0;overflow:visible}
+.serviceRow:has([data-details-visible="true"]){height:auto;max-height:none;min-height:0;align-items:start;overflow:visible}
+.serviceRow:has([data-details-visible="true"]) .serviceFeed{height:auto;min-height:0;align-self:start;overflow:visible}
+.serviceRow:has([data-details-visible="true"]) .serviceFeed>.feed{height:auto;min-height:0;flex:none;overflow:hidden}
+.serviceRow:has([data-details-visible="true"]) .serviceFeed .viewport[data-expanded=false]{height:220px;min-height:0;max-height:220px;flex:none;overflow:auto}
+.serviceRow:has([data-details-visible="true"]) .serviceCharts{height:auto;min-height:0;overflow:visible}
 .departmentRow:has(.viewport[data-expanded=true]),.serviceRow:has(.viewport[data-expanded=true]){height:auto;max-height:none;align-items:start;overflow:visible}
 }
